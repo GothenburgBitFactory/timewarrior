@@ -222,6 +222,85 @@ class TestConfig(TestCase):
         code, out, err = self.t("config number 5", input=b"yes\n")
         self.assertIn(" with a value of '5'?", out)
 
+    def test_invalid_import_before_config_values(self):
+        """Test that config values after invalid imports are not silently ignored"""
+        # Create a config file with an import statement BEFORE config values
+        with open(self.t.timewrc, 'w') as f:
+            f.write("""\
+import /this/path/is/invalid
+test.first = one
+""")
+
+        code, out, err = self.t("config")
+        # Config values should be present even though the import fails
+        self.assertIn("first = one", out)
+        # A warning should be printed about the missing import
+        self.assertIn("WARNING", err)
+        self.assertIn("Could not read imported file", err)
+
+    def test_invalid_import_after_config_values(self):
+        """Test that config values before invalid imports are still present"""
+        # Create a config file with an import statement AFTER config values
+        with open(self.t.timewrc, 'w') as f:
+            f.write("""\
+test.first = one
+import /this/path/is/invalid
+""")
+
+        code, out, err = self.t("config")
+        # Config values should be present
+        self.assertIn("first = one", out)
+        # A warning should be printed about the missing import
+        self.assertIn("WARNING", err)
+        self.assertIn("Could not read imported file", err)
+
+    def test_valid_import_before_config_values(self):
+        """Test that an import before config values is loaded (issue #734)"""
+        # The path must contain more than 3 slashes, otherwise the lexer
+        # does not recognize it as a path (/tmp/... on Linux only has 3)
+        import_dir = os.path.join(self.t.datadir, "test", "imports")
+        os.makedirs(import_dir)
+        imported_file = os.path.join(import_dir, "imported.cfg")
+        with open(imported_file, 'w') as f:
+            f.write("test.first = one\n")
+
+        # Create a config file with an import statement BEFORE config values
+        with open(self.t.timewrc, 'w') as f:
+            f.write("""\
+import {0}
+test.second = two
+""".format(imported_file))
+
+        code, out, err = self.t("config")
+        # Imported and local config values should be present
+        self.assertIn("first = one", out)
+        self.assertIn("second = two", out)
+        # No warning should be printed about the import
+        self.assertNotIn("WARNING", err)
+
+    def test_valid_import_after_config_values(self):
+        """Test that an import after config values is loaded (issue #734)"""
+        # The path must contain more than 3 slashes, otherwise the lexer
+        # does not recognize it as a path (/tmp/... on Linux only has 3)
+        import_dir = os.path.join(self.t.datadir, "test", "imports")
+        os.makedirs(import_dir)
+        imported_file = os.path.join(import_dir, "imported.cfg")
+        with open(imported_file, 'w') as f:
+            f.write("test.first = one\n")
+
+        # Create a config file with an import statement AFTER config values
+        with open(self.t.timewrc, 'w') as f:
+            f.write("""\
+test.second = two
+import {0}
+""".format(imported_file))
+
+        code, out, err = self.t("config")
+        # Imported and local config values should be present
+        self.assertIn("first = one", out)
+        self.assertIn("second = two", out)
+        # No warning should be printed about the import
+        self.assertNotIn("WARNING", err)
 
 if __name__ == "__main__":
     from simpletap import TAPTestRunner
