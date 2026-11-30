@@ -1,5 +1,7 @@
 - #795    fix getInteger falsely rejecting valid '0' config values
 - #796    Update macOS runners
+- #798    Preserve report abbreviations as tags
+          (thanks to Jatin Chauhan)
 - #802    Fix test-container 'opensuse-leap'
 - #803    Fix Fedora test containers
 
