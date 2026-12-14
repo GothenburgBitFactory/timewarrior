@@ -4,6 +4,7 @@
           (thanks to Jatin Chauhan)
 - #802    Fix test-container 'opensuse-leap'
 - #803    Fix Fedora test containers
+- #807    Prevent concurrent invocations from losing each other's changes
 
 ------ current release ---------------------------
 
