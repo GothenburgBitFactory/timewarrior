@@ -1,14 +1,9 @@
 set -x
 
-brew install pyenv
-brew install asciidoctor
+sudo gem install asciidoctor
 
-export PYTHON_VERSION="3.10.16"
-export PYENV_ROOT="$HOME/.pyenv"
-export PATH="${PYENV_ROOT}/bin:${PATH}"
-eval "$( pyenv init --path )"
-pyenv install "${PYTHON_VERSION}"
-pyenv global "${PYTHON_VERSION}"
+python3 -m venv "${HOME}/.venv"
+source "${HOME}/.venv/bin/activate"
 pip install --upgrade pip
 pip install python-dateutil
 
@@ -28,7 +23,7 @@ grep 'not ok' all.log
 EXIT_CODE=$?
 echo "timew $( timew --version )"
 asciidoctor --version
-python --version
+python3 --version
 cmake --version
 clang --version
 exit ${EXIT_CODE}
