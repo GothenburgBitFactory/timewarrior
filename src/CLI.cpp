@@ -620,9 +620,13 @@ std::string CLI::getAnnotation () const
 
   for (auto& arg : _args)
   {
-    if (arg.hasTag ("TAG"))
+    // Bare integers can be lexed as dates or durations, but annotate expects text.
+    auto raw = arg.attribute ("raw");
+    if (arg.hasTag ("TAG") ||
+        ((arg._lextype == Lexer::Type::date || arg._lextype == Lexer::Type::duration) &&
+         raw.find_first_not_of ("0123456789") == std::string::npos))
     {
-      annotation = (arg.attribute ("raw"));
+      annotation = raw;
     }
 
   }

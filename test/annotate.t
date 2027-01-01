@@ -57,6 +57,14 @@ class TestAnnotate(TestCase):
         j = self.t.export()
         self.assertOpenInterval(j[0], expectedAnnotation="foo")
 
+    def test_numeric_annotations(self):
+        """Keep numeric annotations even when the lexer recognizes a duration"""
+        self.t("start example")
+
+        for command, value in (("annotate", "60"), ("annotate", "61"), ("annotate @1", "9999")):
+            self.t("{} {}".format(command, value))
+            self.assertOpenInterval(self.t.export()[0], expectedAnnotation=value)
+
     def test_should_use_default_on_missing_id_and_active_time_tracking(self):
         """Use open interval when adding annotation with missing id and active time tracking"""
         now_utc = datetime.now(timezone.utc)
