@@ -78,17 +78,20 @@ int main (int argc, const char** argv)
     // Scan command line.
     cli.analyze ();
 
-    Journal journal;
-    // Prepare the database, but do not read data.
-    Database database;
     Rules rules;
-    initializeDataJournalAndRules (cli, database, journal, rules);
+    initializeRules (cli, rules);
 
     // Load extension script info.
     // Re-analyze command because of the new extension entities.
     Extensions extensions;
     initializeExtensions (cli, rules, extensions);
     cli.analyze ();
+
+    // Prepare the database, but do not read data. This needs the final command,
+    // as commands that modify data have to lock the database.
+    Journal journal;
+    Database database;
+    initializeDataAndJournal (cli, database, journal, rules);
 
     // Dispatch to commands.
     status = dispatchCommand (cli, database, journal, rules, extensions);

@@ -24,11 +24,15 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
+#include <cerrno>
 #include <cmake.h>
 #include <commands.h>
+#include <cstring>
+#include <fcntl.h>
 #include <format.h>
 #include <iostream>
 #include <paths.h>
+#include <set>
 #include <shared.h>
 #include <timew.h>
 #include <unistd.h>
@@ -128,10 +132,52 @@ void initializeEntities (CLI& cli)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-void initializeDataJournalAndRules (
+// Commands that modify the database or the configuration.
+static bool isWriteCommand (const std::string& command)
+{
+  static const std::set <std::string> commands {
+    "annotate", "cancel", "config", "continue", "delete", "fill", "import",
+    "join", "lengthen", "modify", "move", "resize", "retag", "shorten",
+    "split", "start", "stop", "tag", "track", "undo", "untag"
+  };
+
+  return commands.count (command) > 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Take an exclusive lock, waiting up to ten seconds for other processes. The
+// file is left open on purpose: the lock is released when the process exits.
+static void lockDatabase (const std::string& path)
+{
+  int fd = open (path.c_str (), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+  if (fd == -1)
+  {
+    throw format ("Unable to open lock file '{1}': {2}", path, strerror (errno));
+  }
+
+  struct flock fl {};
+  fl.l_type = F_WRLCK;
+  fl.l_whence = SEEK_SET;
+
+  for (int attempts = 200; fcntl (fd, F_SETLK, &fl) == -1; --attempts)
+  {
+    if (errno != EACCES && errno != EAGAIN)
+    {
+      throw format ("Unable to lock '{1}': {2}", path, strerror (errno));
+    }
+
+    if (attempts == 0)
+    {
+      throw std::string ("The database is in use by another process. No changes were made.");
+    }
+
+    usleep (50000);
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+void initializeRules (
   const CLI& cli,
-  Database& database,
-  Journal& journal,
   Rules& rules)
 {
   // Rose tint my world, make me safe from my trouble and pain.
@@ -185,8 +231,24 @@ void initializeDataJournalAndRules (
       debug (format ("Configuration override {1} = {2}", arg.attribute ("name"), arg.attribute ("value")));
     }
   }
+}
 
+////////////////////////////////////////////////////////////////////////////////
+void initializeDataAndJournal (
+  const CLI& cli,
+  Database& database,
+  Journal& journal,
+  const Rules& rules)
+{
   std::string dbDataDir = paths::dbDataDir ();
+
+  // Lock before any data is read, so that no other process can change it until
+  // this one has written its own changes.
+  if (isWriteCommand (cli.getCommand ()))
+  {
+    lockDatabase (dbDataDir + "/timew.lock");
+  }
+
   journal.initialize (dbDataDir + "/undo.data", rules.getInteger ("journal.size"));
   // Initialize the database (no data read), but files are enumerated.
   database.initialize (dbDataDir, journal);
