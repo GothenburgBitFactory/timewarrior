@@ -1,3 +1,5 @@
+- #811    Add error handling for invalid imports in config parsing
+          (thanks to Stefan Weber)
 - #790    Fully re-enabled line wrapping in Chart, corresponding test cases added in 'chart.t'
           (thanks to Johan Sarge)
 - #795    fix getInteger falsely rejecting valid '0' config values
